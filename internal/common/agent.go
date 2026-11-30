@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/open-uem/ent"
 	"github.com/open-uem/ent/agent"
+	"github.com/open-uem/ent/selfservicepackage"
 	"github.com/open-uem/ent/task"
 	openuem_nats "github.com/open-uem/nats"
 	"github.com/open-uem/utils"
@@ -298,6 +300,15 @@ func (w *Worker) ApplyWindowsEndpointProfiles(msg *nats.Msg) {
 			log.Printf("[ERROR]: could not generate config for profile: %s, reason: %v", profile.Name, err)
 			continue
 		}
+		p.UploadedMSI, err = GenerateUploadedMSIDescriptors(profile)
+		if err != nil {
+			log.Printf("[ERROR]: could not generate uploaded MSI descriptors for profile %s: %v", profile.Name, err)
+			continue
+		}
+		if len(p.UploadedMSI) > 0 && !profileRequest.SupportsUploadedMSI {
+			p.WinGetConfig = nil
+			p.UnsupportedReason = "this profile contains an uploaded MSI and requires an agent with uploaded MSI support"
+		}
 
 		// Generate NetBird config
 		netbirdConfig, err := w.GenerateNetbirdConfig(profile, profileRequest.AgentID)
@@ -323,6 +334,35 @@ func (w *Worker) ApplyWindowsEndpointProfiles(msg *nats.Msg) {
 	}
 
 	// log.Println("[DEBUG]: should have responded to wingetcfg.profiles message for: ", profileRequest.AgentID)
+}
+
+func GenerateUploadedMSIDescriptors(profile *ent.Profile) (map[string]openuem_nats.UploadedMSIPackage, error) {
+	descriptors := make(map[string]openuem_nats.UploadedMSIPackage)
+	for _, profileTask := range profile.Edges.Tasks {
+		if profileTask.Disabled || profileTask.Type != task.TypeMsiInstall || profileTask.Edges.SelfServicePackage == nil {
+			continue
+		}
+		pkg := profileTask.Edges.SelfServicePackage
+		if pkg.PackageType != selfservicepackage.PackageTypeMsi || pkg.SourceType != selfservicepackage.SourceTypeUpload {
+			continue
+		}
+		if pkg.FilePath == "" || len(pkg.ChecksumSha256) != 64 {
+			return nil, fmt.Errorf("uploaded MSI package %s has incomplete integrity metadata", pkg.ID)
+		}
+		info, err := os.Stat(pkg.FilePath)
+		if err != nil {
+			return nil, fmt.Errorf("stat uploaded MSI package %s: %w", pkg.ID, err)
+		}
+		if !info.Mode().IsRegular() || info.Size() <= 0 {
+			return nil, fmt.Errorf("uploaded MSI package %s is not a non-empty regular file", pkg.ID)
+		}
+		resourceID := fmt.Sprintf("task_%d_%d", profileTask.ID, profileTask.Version)
+		descriptors[resourceID] = openuem_nats.UploadedMSIPackage{PackageID: pkg.ID.String(), SHA256: strings.ToLower(pkg.ChecksumSha256), Size: info.Size()}
+	}
+	if len(descriptors) == 0 {
+		return nil, nil
+	}
+	return descriptors, nil
 }
 
 func (w *Worker) ApplyUnixEndpointProfiles(msg *nats.Msg) {
@@ -430,12 +470,12 @@ func (w *Worker) GetAppliedProfiles(cfg openuem_nats.CfgProfiles) ([]*ent.Profil
 
 		return append(profilesAppliedToAll, profilesAppliedToAgent...), nil
 	} else {
-		profilesAppliedToAll, err := w.Model.GetProfilesAppliedToAllFilteredByProfile(sites[0].ID, cfg.ProfileID)
+		profilesAppliedToAll, err := w.Model.GetProfilesAppliedToAllFilteredByProfile(sites[0].ID, tenant.ID, cfg.ProfileID)
 		if err != nil {
 			return nil, err
 		}
 
-		profilesAppliedToAgent, err := w.Model.GetProfilesAppliedToAgentFilteredByProfile(sites[0].ID, cfg.AgentID, cfg.ProfileID)
+		profilesAppliedToAgent, err := w.Model.GetProfilesAppliedToAgentFilteredByProfile(sites[0].ID, tenant.ID, cfg.AgentID, cfg.ProfileID)
 		if err != nil {
 			return nil, err
 		}

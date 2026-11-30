@@ -6,10 +6,10 @@ github.com/DATA-DOG/go-sqlmock v1.5.0 h1:Shsta01QNfFxHCfpW6YH2STWB0MudeXXEWMr20O
 github.com/DATA-DOG/go-sqlmock v1.5.0/go.mod h1:f/Ixk793poVmq4qj/V1dPUg2JEAKC73Q5eFN3EC/SaM=
 github.com/a-h/templ v0.3.1001 h1:yHDTgexACdJttyiyamcTHXr2QkIeVF1MukLy44EAhMY=
 github.com/a-h/templ v0.3.1001/go.mod h1:oCZcnKRf5jjsGpf2yELzQfodLphd2mwecwG4Crk5HBo=
-github.com/abudabi16955/ent v0.0.0-20261116185824-251d171e1d39 h1:RqjGofHG0ONz6AHAxcgwLnv4+nL/hrtYFBArtn2AJtU=
-github.com/abudabi16955/ent v0.0.0-20261116185824-251d171e1d39/go.mod h1:pnv1dXKu1JK/9XRIPkLBT1Ijxvqe6jDlatIQh6un37o=
-github.com/abudabi16955/nats v0.0.0-20261116164838-d260a216a7f0 h1:pBQ+sVcj0PbN5KEejIM3MNBH0KiT0H7karJp2hux6Tk=
-github.com/abudabi16955/nats v0.0.0-20261116164838-d260a216a7f0/go.mod h1:Q9CHhXcOIRjK5145cNeuHogFQ2BrkgxeaHHQ91UwfSU=
+github.com/abudabi16955/ent v0.0.0-20261130193641-31bca2bba59e h1:PhQ/5RJshE0+UHaxbahVQJwc9y4r5wPp4UDH0m/aK+M=
+github.com/abudabi16955/ent v0.0.0-20261130193641-31bca2bba59e/go.mod h1:pnv1dXKu1JK/9XRIPkLBT1Ijxvqe6jDlatIQh6un37o=
+github.com/abudabi16955/nats v0.0.0-20261130204516-64cf1f94f953 h1:m5RVf6uD2JyI59nRaSms5mnADGO7LIFesqPEY6IKNy4=
+github.com/abudabi16955/nats v0.0.0-20261130204516-64cf1f94f953/go.mod h1:Q9CHhXcOIRjK5145cNeuHogFQ2BrkgxeaHHQ91UwfSU=
 github.com/agext/levenshtein v1.2.3 h1:YB2fHEn0UJagG8T1rrWknE3ZQzWM06O8AMAatNn7lmo=
 github.com/agext/levenshtein v1.2.3/go.mod h1:JEDfjyjHDjOF/1e4FlBE/PkbqA9OfWu2ki2W0IB5558=
 github.com/apparentlymart/go-textseg/v15 v15.0.0 h1:uYvfpb3DyLSCGWnctWKGj857c6ew1u1fNQOlOtuGxQY=
