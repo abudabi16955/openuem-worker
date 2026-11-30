@@ -619,11 +619,29 @@ func (w *Worker) GenerateWinGetConfig(profile *ent.Profile) (*wingetcfg.WinGetCf
 			if err != nil {
 				return nil, err
 			}
+			if t.MsiProductid != "" {
+				msiInstall.Settings["ProductId"] = t.MsiProductid
+			}
+			if t.PackageVersion != "" {
+				msiInstall.Settings["Version"] = t.PackageVersion
+			}
+			if t.Edges.SelfServicePackage != nil && t.Edges.SelfServicePackage.Version != "" {
+				msiInstall.Settings["Version"] = t.Edges.SelfServicePackage.Version
+			}
 			addResource(msiInstall)
 		case task.TypeMsiUninstall:
 			msiUninstall, err := wingetcfg.UninstallMSIPackage(taskID, fmt.Sprintf("Uninstall %s", t.MsiProductid), t.MsiProductid, t.MsiPath, t.MsiArguments, t.MsiLogPath, t.MsiFileHash, string(t.MsiFileHashAlg))
 			if err != nil {
 				return nil, err
+			}
+			if t.MsiProductid != "" {
+				msiUninstall.Settings["ProductId"] = t.MsiProductid
+			}
+			if t.PackageVersion != "" {
+				msiUninstall.Settings["Version"] = t.PackageVersion
+			}
+			if t.Edges.SelfServicePackage != nil && t.Edges.SelfServicePackage.Version != "" {
+				msiUninstall.Settings["Version"] = t.Edges.SelfServicePackage.Version
 			}
 			addResource(msiUninstall)
 		case task.TypePowershellScript:
