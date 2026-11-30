@@ -300,11 +300,11 @@ func (w *Worker) ApplyWindowsEndpointProfiles(msg *nats.Msg) {
 			log.Printf("[ERROR]: could not generate config for profile: %s, reason: %v", profile.Name, err)
 			continue
 		}
-		p.UploadedMSI, err = GenerateUploadedMSIDescriptors(profile)
-		if err != nil {
-			log.Printf("[ERROR]: could not generate uploaded MSI descriptors for profile %s: %v", profile.Name, err)
-			continue
+		uploadedMSI, uploadedMSIErr := GenerateUploadedMSIDescriptors(profile)
+		if uploadedMSIErr != nil {
+			log.Printf("[ERROR]: could not generate uploaded MSI descriptors for profile %s: %v", profile.Name, uploadedMSIErr)
 		}
+		p.UploadedMSI = uploadedMSI
 		if len(p.UploadedMSI) > 0 && !profileRequest.SupportsUploadedMSI {
 			p.WinGetConfig = nil
 			p.UnsupportedReason = "this profile contains an uploaded MSI and requires an agent with uploaded MSI support"
@@ -347,17 +347,24 @@ func GenerateUploadedMSIDescriptors(profile *ent.Profile) (map[string]openuem_na
 			continue
 		}
 		if pkg.FilePath == "" || len(pkg.ChecksumSha256) != 64 {
-			return nil, fmt.Errorf("uploaded MSI package %s has incomplete integrity metadata", pkg.ID)
+			log.Printf("[WARN]: skipping uploaded MSI package %s for task %d: incomplete integrity metadata", pkg.ID, profileTask.ID)
+			continue
 		}
+		// The uploaded file lives in this worker's filesystem only when the console
+		// uploaded it to the same container. A missing local file must not drop the
+		// whole profile: send the descriptor with an unknown size and let the agent
+		// verify the SHA-256 of the downloaded package.
+		var size int64
 		info, err := os.Stat(pkg.FilePath)
 		if err != nil {
-			return nil, fmt.Errorf("stat uploaded MSI package %s: %w", pkg.ID, err)
-		}
-		if !info.Mode().IsRegular() || info.Size() <= 0 {
-			return nil, fmt.Errorf("uploaded MSI package %s is not a non-empty regular file", pkg.ID)
+			log.Printf("[WARN]: uploaded MSI package %s is not available in this worker filesystem, sending descriptor with unknown size: %v", pkg.ID, err)
+		} else if info.Mode().IsRegular() && info.Size() > 0 {
+			size = info.Size()
+		} else {
+			log.Printf("[WARN]: uploaded MSI package %s is not a non-empty regular file, sending descriptor with unknown size", pkg.ID)
 		}
 		resourceID := fmt.Sprintf("task_%d_%d", profileTask.ID, profileTask.Version)
-		descriptors[resourceID] = openuem_nats.UploadedMSIPackage{PackageID: pkg.ID.String(), SHA256: strings.ToLower(pkg.ChecksumSha256), Size: info.Size()}
+		descriptors[resourceID] = openuem_nats.UploadedMSIPackage{PackageID: pkg.ID.String(), SHA256: strings.ToLower(pkg.ChecksumSha256), Size: size}
 	}
 	if len(descriptors) == 0 {
 		return nil, nil
@@ -470,12 +477,12 @@ func (w *Worker) GetAppliedProfiles(cfg openuem_nats.CfgProfiles) ([]*ent.Profil
 
 		return append(profilesAppliedToAll, profilesAppliedToAgent...), nil
 	} else {
-		profilesAppliedToAll, err := w.Model.GetProfilesAppliedToAllFilteredByProfile(sites[0].ID, tenant.ID, cfg.ProfileID)
+		profilesAppliedToAll, err := w.Model.GetProfilesAppliedToAllFilteredByProfile(sites[0].ID, cfg.ProfileID)
 		if err != nil {
 			return nil, err
 		}
 
-		profilesAppliedToAgent, err := w.Model.GetProfilesAppliedToAgentFilteredByProfile(sites[0].ID, tenant.ID, cfg.AgentID, cfg.ProfileID)
+		profilesAppliedToAgent, err := w.Model.GetProfilesAppliedToAgentFilteredByProfile(sites[0].ID, cfg.AgentID, cfg.ProfileID)
 		if err != nil {
 			return nil, err
 		}

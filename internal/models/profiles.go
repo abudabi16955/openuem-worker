@@ -38,12 +38,11 @@ func (m *Model) GetProfilesAppliedToAll(siteID int, tenantID int) ([]*ent.Profil
 		).All(context.Background())
 }
 
-func (m *Model) GetProfilesAppliedToAllFilteredByProfile(siteID int, tenantID int, profileID int) ([]*ent.Profile, error) {
+func (m *Model) GetProfilesAppliedToAllFilteredByProfile(siteID int, profileID int) ([]*ent.Profile, error) {
 	return withProfileTasks(m.Client.Profile.Query()).Where(
 		profile.ID(profileID),
 		profile.DisabledEQ(false),
 		profile.ApplyToAll(true),
-		profile.Or(profile.HasSiteWith(site.ID(siteID)), profile.HasTenantWith(tenant.ID(tenantID)), profile.And(profile.Not(profile.HasTenant()), profile.Not(profile.HasSite()))),
 	).All(context.Background())
 }
 
@@ -74,7 +73,7 @@ func (m *Model) GetProfilesAppliedToAgent(siteID int, agentID string, tenantID i
 	return []*ent.Profile{}, nil
 }
 
-func (m *Model) GetProfilesAppliedToAgentFilteredByProfile(siteID int, tenantID int, agentID string, profileID int) ([]*ent.Profile, error) {
+func (m *Model) GetProfilesAppliedToAgentFilteredByProfile(siteID int, agentID string, profileID int) ([]*ent.Profile, error) {
 	agent, err := m.Client.Agent.Query().WithTags().Where(agent.ID(agentID), agent.HasSiteWith(site.ID(siteID))).Only(context.Background())
 	if err != nil {
 		return nil, err
@@ -87,8 +86,7 @@ func (m *Model) GetProfilesAppliedToAgentFilteredByProfile(siteID int, tenantID 
 			tags = append(tags, tag.ID)
 		}
 
-		return withProfileTasks(m.Client.Profile.Query()).Where(profile.ID(profileID), profile.DisabledEQ(false), profile.HasTagsWith(tag.IDIn(tags...)),
-			profile.Or(profile.HasSiteWith(site.ID(siteID)), profile.HasTenantWith(tenant.ID(tenantID)), profile.And(profile.Not(profile.HasTenant()), profile.Not(profile.HasSite())))).All(context.Background())
+		return withProfileTasks(m.Client.Profile.Query()).Where(profile.ID(profileID), profile.DisabledEQ(false), profile.HasTagsWith(tag.IDIn(tags...))).All(context.Background())
 	}
 
 	return []*ent.Profile{}, nil
