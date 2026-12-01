@@ -54,6 +54,6 @@ require (
 	golang.org/x/tools v0.43.0 // indirect
 )
 
-replace github.com/open-uem/nats => github.com/abudabi16955/nats v0.0.0-20261130204516-64cf1f94f953
+replace github.com/open-uem/nats => github.com/abudabi16955/nats v0.0.0-20261201062308-48df52d68fb0
 
-replace github.com/open-uem/ent => github.com/abudabi16955/ent v0.0.0-20261130193641-31bca2bba59e
+replace github.com/open-uem/ent => github.com/abudabi16955/ent v0.0.0-20261201062248-856453df8499
