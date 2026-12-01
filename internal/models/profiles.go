@@ -1,9 +1,9 @@
 package models
 
 import (
-	"fmt"
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"strconv"
 	"strings"
@@ -21,8 +21,12 @@ import (
 	"github.com/open-uem/nats"
 )
 
+func withProfileTasks(query *ent.ProfileQuery) *ent.ProfileQuery {
+	return query.WithTasks(func(tasks *ent.TaskQuery) { tasks.WithSelfServicePackage() })
+}
+
 func (m *Model) GetProfilesAppliedToAll(siteID int, tenantID int) ([]*ent.Profile, error) {
-	return m.Client.Profile.Query().WithTasks().
+	return withProfileTasks(m.Client.Profile.Query()).
 		Where(
 			profile.DisabledEQ(false),
 			profile.ApplyToAll(true),
@@ -35,7 +39,7 @@ func (m *Model) GetProfilesAppliedToAll(siteID int, tenantID int) ([]*ent.Profil
 }
 
 func (m *Model) GetProfilesAppliedToAllFilteredByProfile(siteID int, profileID int) ([]*ent.Profile, error) {
-	return m.Client.Profile.Query().WithTasks().Where(
+	return withProfileTasks(m.Client.Profile.Query()).Where(
 		profile.ID(profileID),
 		profile.DisabledEQ(false),
 		profile.ApplyToAll(true),
@@ -55,7 +59,7 @@ func (m *Model) GetProfilesAppliedToAgent(siteID int, agentID string, tenantID i
 			tags = append(tags, tag.ID)
 		}
 
-		return m.Client.Profile.Query().WithTasks().Where(
+		return withProfileTasks(m.Client.Profile.Query()).Where(
 			profile.DisabledEQ(false),
 			profile.HasTagsWith(tag.IDIn(tags...)),
 			profile.Or(
@@ -82,7 +86,7 @@ func (m *Model) GetProfilesAppliedToAgentFilteredByProfile(siteID int, agentID s
 			tags = append(tags, tag.ID)
 		}
 
-		return m.Client.Profile.Query().WithTasks().Where(profile.ID(profileID), profile.DisabledEQ(false), profile.HasTagsWith(tag.IDIn(tags...))).All(context.Background())
+		return withProfileTasks(m.Client.Profile.Query()).Where(profile.ID(profileID), profile.DisabledEQ(false), profile.HasTagsWith(tag.IDIn(tags...))).All(context.Background())
 	}
 
 	return []*ent.Profile{}, nil

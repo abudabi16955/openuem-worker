@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/open-uem/ent"
 	"github.com/open-uem/ent/agent"
+	"github.com/open-uem/ent/selfservicepackage"
 	"github.com/open-uem/ent/task"
 	openuem_nats "github.com/open-uem/nats"
 	"github.com/open-uem/utils"
@@ -298,6 +300,15 @@ func (w *Worker) ApplyWindowsEndpointProfiles(msg *nats.Msg) {
 			log.Printf("[ERROR]: could not generate config for profile: %s, reason: %v", profile.Name, err)
 			continue
 		}
+		uploadedMSI, uploadedMSIErr := GenerateUploadedMSIDescriptors(profile)
+		if uploadedMSIErr != nil {
+			log.Printf("[ERROR]: could not generate uploaded MSI descriptors for profile %s: %v", profile.Name, uploadedMSIErr)
+		}
+		p.UploadedMSI = uploadedMSI
+		if len(p.UploadedMSI) > 0 && !profileRequest.SupportsUploadedMSI {
+			p.WinGetConfig = nil
+			p.UnsupportedReason = "this profile contains an uploaded MSI and requires an agent with uploaded MSI support"
+		}
 
 		// Generate NetBird config
 		netbirdConfig, err := w.GenerateNetbirdConfig(profile, profileRequest.AgentID)
@@ -323,6 +334,42 @@ func (w *Worker) ApplyWindowsEndpointProfiles(msg *nats.Msg) {
 	}
 
 	// log.Println("[DEBUG]: should have responded to wingetcfg.profiles message for: ", profileRequest.AgentID)
+}
+
+func GenerateUploadedMSIDescriptors(profile *ent.Profile) (map[string]openuem_nats.UploadedMSIPackage, error) {
+	descriptors := make(map[string]openuem_nats.UploadedMSIPackage)
+	for _, profileTask := range profile.Edges.Tasks {
+		if profileTask.Disabled || profileTask.Type != task.TypeMsiInstall || profileTask.Edges.SelfServicePackage == nil {
+			continue
+		}
+		pkg := profileTask.Edges.SelfServicePackage
+		if pkg.PackageType != selfservicepackage.PackageTypeMsi || pkg.SourceType != selfservicepackage.SourceTypeUpload {
+			continue
+		}
+		if pkg.FilePath == "" || len(pkg.ChecksumSha256) != 64 {
+			log.Printf("[WARN]: skipping uploaded MSI package %s for task %d: incomplete integrity metadata", pkg.ID, profileTask.ID)
+			continue
+		}
+		// The uploaded file lives in this worker's filesystem only when the console
+		// uploaded it to the same container. A missing local file must not drop the
+		// whole profile: send the descriptor with an unknown size and let the agent
+		// verify the SHA-256 of the downloaded package.
+		var size int64
+		info, err := os.Stat(pkg.FilePath)
+		if err != nil {
+			log.Printf("[WARN]: uploaded MSI package %s is not available in this worker filesystem, sending descriptor with unknown size: %v", pkg.ID, err)
+		} else if info.Mode().IsRegular() && info.Size() > 0 {
+			size = info.Size()
+		} else {
+			log.Printf("[WARN]: uploaded MSI package %s is not a non-empty regular file, sending descriptor with unknown size", pkg.ID)
+		}
+		resourceID := fmt.Sprintf("task_%d_%d", profileTask.ID, profileTask.Version)
+		descriptors[resourceID] = openuem_nats.UploadedMSIPackage{PackageID: pkg.ID.String(), SHA256: strings.ToLower(pkg.ChecksumSha256), Size: size}
+	}
+	if len(descriptors) == 0 {
+		return nil, nil
+	}
+	return descriptors, nil
 }
 
 func (w *Worker) ApplyUnixEndpointProfiles(msg *nats.Msg) {
@@ -579,11 +626,29 @@ func (w *Worker) GenerateWinGetConfig(profile *ent.Profile) (*wingetcfg.WinGetCf
 			if err != nil {
 				return nil, err
 			}
+			if t.MsiProductid != "" {
+				msiInstall.Settings["ProductId"] = t.MsiProductid
+			}
+			if t.PackageVersion != "" {
+				msiInstall.Settings["Version"] = t.PackageVersion
+			}
+			if t.Edges.SelfServicePackage != nil && t.Edges.SelfServicePackage.Version != "" {
+				msiInstall.Settings["Version"] = t.Edges.SelfServicePackage.Version
+			}
 			addResource(msiInstall)
 		case task.TypeMsiUninstall:
 			msiUninstall, err := wingetcfg.UninstallMSIPackage(taskID, fmt.Sprintf("Uninstall %s", t.MsiProductid), t.MsiProductid, t.MsiPath, t.MsiArguments, t.MsiLogPath, t.MsiFileHash, string(t.MsiFileHashAlg))
 			if err != nil {
 				return nil, err
+			}
+			if t.MsiProductid != "" {
+				msiUninstall.Settings["ProductId"] = t.MsiProductid
+			}
+			if t.PackageVersion != "" {
+				msiUninstall.Settings["Version"] = t.PackageVersion
+			}
+			if t.Edges.SelfServicePackage != nil && t.Edges.SelfServicePackage.Version != "" {
+				msiUninstall.Settings["Version"] = t.Edges.SelfServicePackage.Version
 			}
 			addResource(msiUninstall)
 		case task.TypePowershellScript:

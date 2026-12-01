@@ -6,6 +6,7 @@ require (
 	entgo.io/ent v0.14.5
 	github.com/a-h/templ v0.3.1001
 	github.com/go-co-op/gocron/v2 v2.19.1
+	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.8.0
 	github.com/mattn/go-sqlite3 v1.14.34
 	github.com/nats-io/nats.go v1.49.0
@@ -32,7 +33,6 @@ require (
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/go-openapi/inflect v0.21.5 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
-	github.com/google/uuid v1.6.0 // indirect
 	github.com/hashicorp/hcl/v2 v2.24.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
@@ -54,6 +54,6 @@ require (
 	golang.org/x/tools v0.43.0 // indirect
 )
 
-replace github.com/open-uem/nats => github.com/abudabi16955/nats v0.0.0-20261116164838-d260a216a7f0
+replace github.com/open-uem/nats => github.com/abudabi16955/nats v0.0.0-20261130204516-64cf1f94f953
 
-replace github.com/open-uem/ent => github.com/abudabi16955/ent v0.0.0-20261116185824-251d171e1d39
+replace github.com/open-uem/ent => github.com/abudabi16955/ent v0.0.0-20261130193641-31bca2bba59e
