@@ -12,6 +12,12 @@ import (
 )
 
 func (m *Model) SaveDeployInfo(data *nats.DeployAction) error {
+	data.Info = sanitizeText(data.Info)
+	data.PackageName = sanitizeText(data.PackageName)
+	data.PackageVersion = sanitizeText(data.PackageVersion)
+	data.PackageBranch = sanitizeText(data.PackageBranch)
+	data.PackageBrewType = sanitizeText(data.PackageBrewType)
+
 	exists, err := m.Client.Deployment.Query().Where(deployment.And(deployment.PackageID(data.PackageId), deployment.HasOwnerWith(agent.ID(data.AgentId)))).Exist(context.Background())
 	if err != nil {
 		return err
@@ -159,6 +165,9 @@ func (m *Model) SaveDeployInfo(data *nats.DeployAction) error {
 }
 
 func (m *Model) SaveWinGetDeployInfo(data nats.DeployAction) error {
+	data.PackageName = sanitizeText(data.PackageName)
+	data.PackageBranch = sanitizeText(data.PackageBranch)
+	data.PackageBrewType = sanitizeText(data.PackageBrewType)
 
 	exists, err := m.Client.Deployment.Query().Where(deployment.PackageID(data.PackageId), deployment.HasOwnerWith(agent.ID(data.AgentId))).Exist(context.Background())
 	if err != nil {
@@ -198,6 +207,9 @@ func (m *Model) SaveWinGetDeployInfo(data nats.DeployAction) error {
 }
 
 func (m *Model) SaveFlatpakOrBrewDeployInfo(data nats.DeployAction) error {
+	data.PackageName = sanitizeText(data.PackageName)
+	data.PackageBranch = sanitizeText(data.PackageBranch)
+	data.PackageBrewType = sanitizeText(data.PackageBrewType)
 
 	exists, err := m.Client.Deployment.Query().Where(deployment.PackageID(data.PackageId), deployment.HasOwnerWith(agent.ID(data.AgentId))).Exist(context.Background())
 	if err != nil {
