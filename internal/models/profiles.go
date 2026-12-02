@@ -25,71 +25,46 @@ func withProfileTasks(query *ent.ProfileQuery) *ent.ProfileQuery {
 	return query.WithTasks(func(tasks *ent.TaskQuery) { tasks.WithSelfServicePackage() })
 }
 
-func (m *Model) GetProfilesAppliedToAll(siteID int, tenantID int) ([]*ent.Profile, error) {
-	return withProfileTasks(m.Client.Profile.Query()).
-		Where(
-			profile.DisabledEQ(false),
-			profile.ApplyToAll(true),
-			profile.Or(
-				profile.And(profile.Not(profile.HasTenant()), profile.Not(profile.HasSite())),
-				profile.HasTenantWith(tenant.ID(tenantID)),
-				profile.HasSiteWith(site.ID(siteID)),
-			),
-		).All(context.Background())
+func (m *Model) GetProfilesAppliedToAll(siteID, tenantID int, profileID ...int) ([]*ent.Profile, error) {
+	query := withProfileTasks(m.Client.Profile.Query()).Where(
+		profile.Disabled(false), profile.ApplyToAll(true),
+		profile.Or(
+			profile.And(profile.Not(profile.HasTenant()), profile.Not(profile.HasSite())),
+			profile.And(profile.Not(profile.HasSite()), profile.HasTenantWith(tenant.ID(tenantID))),
+			profile.HasSiteWith(site.ID(siteID)),
+		),
+	)
+	if len(profileID) > 0 {
+		query.Where(profile.ID(profileID[0]))
+	}
+	return query.All(context.Background())
 }
 
-func (m *Model) GetProfilesAppliedToAllFilteredByProfile(siteID int, profileID int) ([]*ent.Profile, error) {
-	return withProfileTasks(m.Client.Profile.Query()).Where(
-		profile.ID(profileID),
-		profile.DisabledEQ(false),
-		profile.ApplyToAll(true),
-	).All(context.Background())
-}
-
-func (m *Model) GetProfilesAppliedToAgent(siteID int, agentID string, tenantID int) ([]*ent.Profile, error) {
-	agent, err := m.Client.Agent.Query().WithTags().Where(agent.ID(agentID), agent.HasSiteWith(site.ID(siteID))).Only(context.Background())
+func (m *Model) GetProfilesAppliedToAgent(siteID int, agentID string, tenantID int, profileID ...int) ([]*ent.Profile, error) {
+	endpoint, err := m.Client.Agent.Query().WithTags().Where(agent.ID(agentID), agent.HasSiteWith(site.ID(siteID))).Only(context.Background())
 	if err != nil {
 		return nil, err
 	}
-
-	if agent.Edges.Tags != nil {
-		tags := []int{}
-
-		for _, tag := range agent.Edges.Tags {
-			tags = append(tags, tag.ID)
-		}
-
-		return withProfileTasks(m.Client.Profile.Query()).Where(
-			profile.DisabledEQ(false),
-			profile.HasTagsWith(tag.IDIn(tags...)),
-			profile.Or(
-				profile.HasSiteWith(site.ID(siteID)),
-				profile.HasTenantWith(tenant.ID(tenantID)),
-				profile.And(profile.Not(profile.HasTenant()), profile.Not(profile.HasSite())),
-			),
-		).All(context.Background())
+	if len(endpoint.Edges.Tags) == 0 {
+		return []*ent.Profile{}, nil
 	}
-
-	return []*ent.Profile{}, nil
-}
-
-func (m *Model) GetProfilesAppliedToAgentFilteredByProfile(siteID int, agentID string, profileID int) ([]*ent.Profile, error) {
-	agent, err := m.Client.Agent.Query().WithTags().Where(agent.ID(agentID), agent.HasSiteWith(site.ID(siteID))).Only(context.Background())
-	if err != nil {
-		return nil, err
+	tags := make([]int, 0, len(endpoint.Edges.Tags))
+	for _, assignedTag := range endpoint.Edges.Tags {
+		tags = append(tags, assignedTag.ID)
 	}
-
-	if agent.Edges.Tags != nil {
-		tags := []int{}
-
-		for _, tag := range agent.Edges.Tags {
-			tags = append(tags, tag.ID)
-		}
-
-		return withProfileTasks(m.Client.Profile.Query()).Where(profile.ID(profileID), profile.DisabledEQ(false), profile.HasTagsWith(tag.IDIn(tags...))).All(context.Background())
+	query := withProfileTasks(m.Client.Profile.Query()).Where(
+		profile.Disabled(false),
+		profile.HasTagsWith(tag.IDIn(tags...)),
+		profile.Or(
+			profile.And(profile.Not(profile.HasTenant()), profile.Not(profile.HasSite())),
+			profile.And(profile.Not(profile.HasSite()), profile.HasTenantWith(tenant.ID(tenantID))),
+			profile.HasSiteWith(site.ID(siteID)),
+		),
+	)
+	if len(profileID) > 0 {
+		query.Where(profile.ID(profileID[0]))
 	}
-
-	return []*ent.Profile{}, nil
+	return query.All(context.Background())
 }
 
 func (m *Model) SaveTaskStartReport(report nats.TaskStartReport) error {
