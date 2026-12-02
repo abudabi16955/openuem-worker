@@ -64,3 +64,141 @@ func TestSaveDeployInfoSanitizesWindowsInstallerOutput(t *testing.T) {
 		t.Fatalf("deployment must keep the failed flag")
 	}
 }
+
+func TestSaveDeployInfoFailedUninstallStoresMoreInfo(t *testing.T) {
+	ctx := context.Background()
+	client := enttest.Open(t, "sqlite3", "file:deploy-uninstall-moreinfo?mode=memory&cache=shared&_fk=1")
+	defer client.Close()
+	model := &Model{Client: client}
+
+	if _, err := client.Agent.Create().SetID("agent-uninstall").SetHostname("win-uninstall").SetOs("windows").Save(ctx); err != nil {
+		t.Fatalf("create agent: %v", err)
+	}
+
+	install := &nats.DeployAction{
+		AgentId:     "agent-uninstall",
+		PackageId:   "pkg-uninstall",
+		PackageName: "7-Zip",
+		Action:      "install",
+		When:        time.Now().Add(-time.Minute),
+		Failed:      false,
+		Info:        "install output A",
+	}
+	if err := model.SaveDeployInfo(install); err != nil {
+		t.Fatalf("install SaveDeployInfo: %v", err)
+	}
+
+	// The uninstall failure carries its own reason, which must replace the old
+	// install output so the console Details show why the removal failed.
+	uninstall := &nats.DeployAction{
+		AgentId:     "agent-uninstall",
+		PackageId:   "pkg-uninstall",
+		PackageName: "7-Zip",
+		Action:      "uninstall",
+		When:        time.Now(),
+		Failed:      true,
+		Info:        "uninstall failed B\x00\xff",
+	}
+	if err := model.SaveDeployInfo(uninstall); err != nil {
+		t.Fatalf("failed uninstall SaveDeployInfo: %v", err)
+	}
+
+	deployment, err := client.Deployment.Query().Only(ctx)
+	if err != nil {
+		t.Fatalf("query deployment: %v", err)
+	}
+	if !deployment.Failed {
+		t.Fatalf("deployment must stay failed after a failed uninstall")
+	}
+	if strings.ContainsRune(deployment.MoreInfo, '\x00') || strings.ContainsRune(deployment.MoreInfo, '\xff') {
+		t.Fatalf("deployment more_info still contains bytes PostgreSQL rejects: %q", deployment.MoreInfo)
+	}
+	if deployment.MoreInfo != "uninstall failed B\uFFFD" {
+		t.Fatalf("deployment more_info = %q, want sanitized uninstall info", deployment.MoreInfo)
+	}
+}
+
+func TestSaveDeployInfoSuccessfulUninstallDeletesDeployment(t *testing.T) {
+	ctx := context.Background()
+	client := enttest.Open(t, "sqlite3", "file:deploy-uninstall-success?mode=memory&cache=shared&_fk=1")
+	defer client.Close()
+	model := &Model{Client: client}
+
+	if _, err := client.Agent.Create().SetID("agent-uninstall-ok").SetHostname("win-uninstall-ok").SetOs("windows").Save(ctx); err != nil {
+		t.Fatalf("create agent: %v", err)
+	}
+
+	if err := model.SaveDeployInfo(&nats.DeployAction{
+		AgentId:     "agent-uninstall-ok",
+		PackageId:   "pkg-uninstall-ok",
+		PackageName: "7-Zip",
+		Action:      "install",
+		When:        time.Now(),
+		Info:        "install output",
+	}); err != nil {
+		t.Fatalf("install SaveDeployInfo: %v", err)
+	}
+
+	if err := model.SaveDeployInfo(&nats.DeployAction{
+		AgentId:     "agent-uninstall-ok",
+		PackageId:   "pkg-uninstall-ok",
+		PackageName: "7-Zip",
+		Action:      "uninstall",
+		When:        time.Now(),
+		Failed:      false,
+	}); err != nil {
+		t.Fatalf("successful uninstall SaveDeployInfo: %v", err)
+	}
+
+	exists, err := client.Deployment.Query().Exist(ctx)
+	if err != nil {
+		t.Fatalf("query deployment: %v", err)
+	}
+	if exists {
+		t.Fatalf("a successful uninstall must delete the deployment row")
+	}
+}
+
+func TestSaveDeployInfoInstallUpdateRefreshesMoreInfo(t *testing.T) {
+	ctx := context.Background()
+	client := enttest.Open(t, "sqlite3", "file:deploy-install-update?mode=memory&cache=shared&_fk=1")
+	defer client.Close()
+	model := &Model{Client: client}
+
+	if _, err := client.Agent.Create().SetID("agent-update").SetHostname("win-update").SetOs("windows").Save(ctx); err != nil {
+		t.Fatalf("create agent: %v", err)
+	}
+
+	if err := model.SaveDeployInfo(&nats.DeployAction{
+		AgentId:     "agent-update",
+		PackageId:   "pkg-update",
+		PackageName: "7-Zip",
+		Action:      "install",
+		When:        time.Now().Add(-time.Minute),
+		Info:        "install output A",
+	}); err != nil {
+		t.Fatalf("first install SaveDeployInfo: %v", err)
+	}
+
+	if err := model.SaveDeployInfo(&nats.DeployAction{
+		AgentId:     "agent-update",
+		PackageId:   "pkg-update",
+		PackageName: "7-Zip",
+		Action:      "install",
+		When:        time.Now(),
+		Info:        "install update output B",
+	}); err != nil {
+		t.Fatalf("second install SaveDeployInfo: %v", err)
+	}
+
+	deployment, err := client.Deployment.Query().Only(ctx)
+	if err != nil {
+		t.Fatalf("query deployment: %v", err)
+	}
+	if deployment.MoreInfo != "install update output B" {
+		t.Fatalf("deployment more_info = %q, want refreshed install output", deployment.MoreInfo)
+	}
+	if deployment.Failed {
+		t.Fatalf("a successful install update must clear the failed flag")
+	}
+}

@@ -128,7 +128,8 @@ func (m *Model) SaveDeployInfo(data *nats.DeployAction) error {
 			if data.Failed {
 				query := m.Client.Deployment.Update().
 					SetUpdated(data.When).
-					SetFailed(data.Failed)
+					SetFailed(data.Failed).
+					SetMoreInfo(sanitizeText(data.Info))
 
 				if data.PackageBranch != "" {
 					query.SetBranch(data.PackageBranch)
