@@ -56,4 +56,4 @@ require (
 
 replace github.com/open-uem/nats => github.com/abudabi16955/nats v0.0.0-20261201062308-48df52d68fb0
 
-replace github.com/open-uem/ent => github.com/abudabi16955/ent v0.0.0-20261201062248-856453df8499
+replace github.com/open-uem/ent => github.com/abudabi16955/ent v0.0.0-20261202224946-b9b7e4e08b95

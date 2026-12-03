@@ -310,6 +310,14 @@ func (w *Worker) ApplyWindowsEndpointProfiles(msg *nats.Msg) {
 			p.UnsupportedReason = "this profile contains an uploaded MSI and requires an agent with uploaded MSI support"
 		}
 
+		p.UploadedEXE = generateUploadedEXEDescriptors(profile)
+		if len(p.UploadedEXE) > 0 && !profileRequest.SupportsUploadedEXE {
+			p.WinGetConfig = nil
+			p.UploadedMSI = nil
+			p.UploadedEXE = nil
+			p.UnsupportedReason = "this profile contains an uploaded EXE and requires an agent with uploaded EXE support"
+		}
+
 		// Generate NetBird config
 		netbirdConfig, err := w.GenerateNetbirdConfig(profile, profileRequest.AgentID)
 		if err != nil {
@@ -463,32 +471,30 @@ func (w *Worker) GetAppliedProfiles(cfg openuem_nats.CfgProfiles) ([]*ent.Profil
 		return nil, fmt.Errorf("agent should be associated with one tenant")
 	}
 
-	if cfg.ProfileID == 0 {
-
-		profilesAppliedToAll, err := w.Model.GetProfilesAppliedToAll(sites[0].ID, tenant.ID)
-		if err != nil {
-			return nil, err
-		}
-
-		profilesAppliedToAgent, err := w.Model.GetProfilesAppliedToAgent(sites[0].ID, cfg.AgentID, tenant.ID)
-		if err != nil {
-			return nil, err
-		}
-
-		return append(profilesAppliedToAll, profilesAppliedToAgent...), nil
-	} else {
-		profilesAppliedToAll, err := w.Model.GetProfilesAppliedToAllFilteredByProfile(sites[0].ID, cfg.ProfileID)
-		if err != nil {
-			return nil, err
-		}
-
-		profilesAppliedToAgent, err := w.Model.GetProfilesAppliedToAgentFilteredByProfile(sites[0].ID, cfg.AgentID, cfg.ProfileID)
-		if err != nil {
-			return nil, err
-		}
-
-		return append(profilesAppliedToAll, profilesAppliedToAgent...), nil
+	var profileID []int
+	if cfg.ProfileID != 0 {
+		profileID = append(profileID, cfg.ProfileID)
 	}
+	appliedToAll, err := w.Model.GetProfilesAppliedToAll(sites[0].ID, tenant.ID, profileID...)
+	if err != nil {
+		return nil, err
+	}
+	appliedToAgent, err := w.Model.GetProfilesAppliedToAgent(sites[0].ID, cfg.AgentID, tenant.ID, profileID...)
+	if err != nil {
+		return nil, err
+	}
+
+	// A profile applied to all agents may also match a tag. Emit one response
+	// per profile so an EXE task cannot be dispatched twice in one poll.
+	profiles := make([]*ent.Profile, 0, len(appliedToAll)+len(appliedToAgent))
+	seen := make(map[int]bool)
+	for _, p := range append(appliedToAll, appliedToAgent...) {
+		if !seen[p.ID] {
+			profiles = append(profiles, p)
+			seen[p.ID] = true
+		}
+	}
+	return profiles, nil
 }
 
 func (w *Worker) GenerateWinGetConfig(profile *ent.Profile) (*wingetcfg.WinGetCfg, error) {
