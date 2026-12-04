@@ -6,8 +6,8 @@ github.com/DATA-DOG/go-sqlmock v1.5.0 h1:Shsta01QNfFxHCfpW6YH2STWB0MudeXXEWMr20O
 github.com/DATA-DOG/go-sqlmock v1.5.0/go.mod h1:f/Ixk793poVmq4qj/V1dPUg2JEAKC73Q5eFN3EC/SaM=
 github.com/a-h/templ v0.3.1001 h1:yHDTgexACdJttyiyamcTHXr2QkIeVF1MukLy44EAhMY=
 github.com/a-h/templ v0.3.1001/go.mod h1:oCZcnKRf5jjsGpf2yELzQfodLphd2mwecwG4Crk5HBo=
-github.com/abudabi16955/ent v0.0.0-20261203060923-98599114c231 h1:7nPkWeT0lmYeN2FeAyiuV+paqg8vF79BLBQ0Q9UXpGU=
-github.com/abudabi16955/ent v0.0.0-20261203060923-98599114c231/go.mod h1:pnv1dXKu1JK/9XRIPkLBT1Ijxvqe6jDlatIQh6un37o=
+github.com/abudabi16955/ent v0.0.0-20261204111647-ca58e4454a20 h1:NaBKiqAkbcMsl6njrdDrPDZ4GZHXziakcqZeccsfqW8=
+github.com/abudabi16955/ent v0.0.0-20261204111647-ca58e4454a20/go.mod h1:pnv1dXKu1JK/9XRIPkLBT1Ijxvqe6jDlatIQh6un37o=
 github.com/abudabi16955/nats v0.0.0-20261203060936-d9b4250cbad0 h1:QlxasQhcOmHShNPqhgZPWP3tS1w/x38/6QDiRZIT32Y=
 github.com/abudabi16955/nats v0.0.0-20261203060936-d9b4250cbad0/go.mod h1:Q9CHhXcOIRjK5145cNeuHogFQ2BrkgxeaHHQ91UwfSU=
 github.com/agext/levenshtein v1.2.3 h1:YB2fHEn0UJagG8T1rrWknE3ZQzWM06O8AMAatNn7lmo=
